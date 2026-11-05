@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini Flight Trainer</title>
+<style>
+:root{--panel:rgba(14,18,22,.78);--line:rgba(255,255,255,.14);--text:#f2f5f7;--muted:#aab4bc;--accent:#ffc24d;--ok:#49d17d;--bad:#ff6a5c}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:#10151a;color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+button,select{font:inherit;color:var(--text);background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover:not(:disabled){background:rgba(255,255,255,.2)}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+select option{color:#111}.primary{background:var(--accent);color:#17120a;border-color:var(--accent);font-weight:650}.primary:hover:not(:disabled){background:#ffd27a}
+.wide{width:100%}.panel{position:fixed;background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px}
+.num{font-variant-numeric:tabular-nums}.muted{color:var(--muted)}
+#top{top:10px;left:10px;right:10px;display:flex;align-items:center;gap:14px;padding:7px 10px;flex-wrap:wrap}
+#top strong{font-size:14px;letter-spacing:.2px}.modes{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.modes button{border:0;border-radius:0;background:transparent;padding:5px 12px;font-weight:650}.modes button.on{background:var(--accent);color:#17120a}
+.spacer{flex:1}.batt{display:flex;align-items:center;gap:6px}.battBar{width:44px;height:11px;border:1px solid #fff9;border-radius:3px;padding:1px}#battFill{height:100%;background:var(--ok);border-radius:1px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad);display:inline-block}.dot.ok{background:var(--ok)}.dot.wait{background:var(--accent)}
+#rcOpen{display:flex;align-items:center;gap:7px}
+#rcPanel{top:66px;left:10px;width:330px;padding:12px;display:none;z-index:6}#rcPanel.open{display:block}
+#rcPanel h3,#lessons h3{margin:0 0 6px;font-size:15px}#rcMsg{margin:7px 0;color:var(--ok)}#rcMsg.bad{color:var(--accent)}
+#rcPanel ol{margin:6px 0;padding-left:18px;color:var(--muted);font-size:12.5px}#rcRow{display:flex;gap:6px;flex-wrap:wrap}
+#rcRaw{font:10px/1.35 ui-monospace,Consolas,monospace;color:var(--muted);word-break:break-all;margin-top:6px}#rcInfo{font-size:12px;color:var(--muted)}
+#lessons{right:10px;top:66px;width:285px;padding:12px}.lNum{font-size:12px;color:var(--accent);font-weight:650}#lessons p{margin:6px 0;font-size:13px}.lProg{font-weight:650;color:var(--accent);min-height:20px;font-size:13px}.lNav{display:flex;gap:6px;margin-top:6px}.lNav button{padding:4px 9px;font-size:12px}
+#tele{left:10px;bottom:10px;padding:9px 13px;display:grid;grid-template-columns:auto auto;gap:1px 12px}#tele div{white-space:nowrap}#tele b{font-size:20px;font-weight:650}#tele small{color:var(--muted);font-size:11px}
+#sticks{left:205px;bottom:10px;padding:9px;display:flex;gap:10px}.stick{width:66px;height:66px;border:1px solid var(--line);border-radius:12px;position:relative;background:rgba(255,255,255,.05)}.stick:before,.stick:after{content:"";position:absolute;background:var(--line)}.stick:before{left:50%;top:6px;bottom:6px;width:1px}.stick:after{top:50%;left:6px;right:6px;height:1px}.sDot{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--accent);z-index:1}.sLab{font-size:10px;color:var(--muted);text-align:center;margin-top:2px}
+#acts{left:50%;transform:translateX(-50%);bottom:10px;padding:7px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:680px}#acts .rec{background:var(--bad);border-color:var(--bad)}
+#radarWrap{right:10px;bottom:10px;width:132px;height:132px;border-radius:50%;position:fixed}#radarScale{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:10px;color:var(--muted)}
+#gimbal{position:fixed;left:18px;top:50%;margin-top:-90px;height:180px;width:6px;background:rgba(255,255,255,.35);border-radius:3px}#gimbalMark{position:absolute;left:-4px;width:14px;height:4px;background:var(--accent);margin-top:-2px;border-radius:2px}#gimbalVal{position:absolute;left:14px;top:-22px;font-size:12px;white-space:nowrap}#gimbal small{position:absolute;left:14px;bottom:-20px;font-size:11px;color:#fff;white-space:nowrap;text-shadow:0 1px 2px #000}
+#reticle{position:fixed;left:50%;top:50%;width:44px;height:44px;margin:-22px;pointer-events:none;border:1.5px solid rgba(255,255,255,.55);border-radius:50%}#reticle:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#fff;border-radius:50%}
+.toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);padding:8px 14px;border-radius:9px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:min(520px,70vw);text-align:center;z-index:4}.toast.show{opacity:1}.toast.warn{border-color:var(--bad);color:#ffd2cc}.toast.good{border-color:var(--ok)}
+#warn{position:fixed;left:50%;top:118px;transform:translateX(-50%);background:rgba(190,45,30,.88);padding:4px 12px;border-radius:7px;font-weight:650;font-size:13px;z-index:3}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}#flash.go{animation:fl .22s}@keyframes fl{0%{opacity:.85}100%{opacity:0}}
+.modal{position:fixed;inset:0;background:rgba(5,8,10,.62);display:none;align-items:center;justify-content:center;z-index:10;padding:16px}.modal.show{display:flex}.card{background:#181e24;border:1px solid var(--line);border-radius:14px;padding:20px;max-width:560px;width:100%;max-height:90vh;overflow:auto}.card h2{margin:0 0 8px;font-size:19px}.card .big{font-size:17px}.btns{display:flex;gap:8px;margin-top:12px;justify-content:flex-end;flex-wrap:wrap}
+table{border-collapse:collapse;width:100%;font-size:13px}td{padding:4px 8px 4px 0;border-bottom:1px solid var(--line);vertical-align:top}td:first-child{font-weight:600;white-space:nowrap}.wizNote{color:var(--ok);min-height:20px}
+@media(max-width:1000px){#sticks{display:none}#lessons{width:230px}#acts{left:auto;right:150px;transform:none;max-width:320px}}
+.tabs{display:flex;gap:4px;margin-bottom:8px}.tabs button{flex:1;padding:4px 8px;font-size:13px}.tabs button.on{background:var(--accent);color:#17120a;border-color:var(--accent);font-weight:650}
+#lessons{max-height:calc(100vh - 230px);overflow:auto}.place{display:flex;gap:8px;width:100%;text-align:left;padding:6px 8px;margin-bottom:4px;align-items:flex-start}.place.on{border-color:var(--accent)}.place b{display:block;font-size:13px}.place small{color:var(--muted);font-size:11.5px;display:block}.chk{width:14px;flex:none;color:var(--ok);font-weight:700}.orbLine{margin:8px 0 6px;font-size:13px}
+#top select,#top button{padding:5px 8px}#top{flex-wrap:nowrap;white-space:nowrap}
+#sticks{left:10px;bottom:122px}#acts{max-width:760px;flex-wrap:nowrap}#acts button{padding:7px 10px;white-space:nowrap}
+#gimbal{margin-top:-150px}
+@media(max-width:1400px){#top strong{display:none}}
+@media(max-width:1180px){#top{flex-wrap:wrap}#lessons{top:112px}#acts{flex-wrap:wrap;left:auto;right:150px;transform:none;max-width:440px}#sticks{display:none}}
+</style></head><body>
+<canvas id="view"></canvas>
+<div id="reticle"></div>
+<div id="gimbal"><div id="gimbalMark"></div><span id="gimbalVal">0°</span><small>Camera</small></div>
+<div id="flash"></div>
+<div id="toast" class="toast"></div><div id="warn" style="display:none"></div>
+
+<div id="top" class="panel">
+  <strong>Mini Flight Trainer</strong>
+  <button id="rcOpen"><span id="rcDot" class="dot"></span><span id="rcText">Controller not connected</span></button>
+  <div class="modes" role="group" aria-label="Flight mode"><button id="mC" title="Cine (key 1)">C</button><button id="mN" title="Normal (key 2)">N</button><button id="mS" title="Sport (key 3)">S</button></div>
+  <span id="stat">Ready to take off</span><span class="spacer"></span>
+  <select id="windSel" aria-label="Wind"><option value="calm">Wind: Calm</option><option value="light">Wind: Breezy</option><option value="strong">Wind: Strong</option></select>
+  <select id="timeSel" aria-label="Time of day"><option value="day">Day</option><option value="sunset">Golden hour</option><option value="night">Night</option></select><select id="gfxSel" aria-label="Graphics quality"><option value="high">Graphics: High</option><option value="low">Graphics: Fast</option></select><button id="helpOpen">Controls</button>
+  <span class="num" id="fTime">00:00</span>
+  <span class="batt num"><span class="battBar"><div id="battFill"></div></span><span id="batt">100%</span></span>
+</div>
+
+<div id="rcPanel" class="panel">
+  <h3>Your controller</h3>
+  <button id="bConnect" class="primary wide">Connect controller</button>
+  <div id="rcMsg" class="bad">Not connected</div>
+  <div id="rcRow"><button id="rcSetup" style="display:none">Set up sticks and buttons</button><button id="rcDial">Set up camera dial</button><button id="rcForget">Clear saved setup</button><button id="rcCopy">Copy controller data</button></div>
+  <ol>
+    <li>Turn the controller on and use the <b>bottom USB-C</b> socket. Unplug your phone from it.</li>
+    <li>Pick the port with <b>DJI</b> or <b>"For Protocol"</b> in its name. Try the other if no data comes.</li>
+    <li>No DJI port in the list? Install <b>DJI Assistant 2</b> (Consumer Drones Series) once to add the USB driver, then close it.</li>
+  </ol>
+  <div id="rcInfo"></div><div id="rcRaw"></div>
+</div>
+
+<div id="lessons" class="panel"><div class="tabs"><button id="tablessons" class="on">Lessons</button><button id="tabexplore">Explore</button></div><div id="lessonsBody"><div id="lessonBody"></div></div><div id="exploreBody"></div></div>
+
+<div id="tele" class="panel num">
+  <div><b id="hAlt">0.0</b> <small>m high</small></div><div><b id="hDist">0</b> <small>m away</small></div>
+  <div><b id="hSpd">0.0</b> <small>m/s</small></div><div><b id="hVs">0.0</b> <small>m/s up</small></div><div><b id="hAgl">0.0</b> <small>m clearance</small></div>
+</div>
+<div id="sticks" class="panel"><div><div class="stick"><div id="lDot" class="sDot"></div></div><div class="sLab">Up/down · Turn</div></div><div><div class="stick"><div id="rDot" class="sDot"></div></div><div class="sLab">Forward · Sideways</div></div></div>
+<div id="acts" class="panel">
+  <button id="bTakeoff" class="primary">Take off</button><button id="bRth">Return home</button><button id="bPause">Pause</button>
+  <button id="bPhoto">Take photo</button><button id="bRec">Switch to video</button><button id="bView">View</button><button id="bReset">Reset</button>
+</div>
+<div id="radarWrap"><canvas id="radar" width="132" height="132"></canvas><div id="radarScale"></div></div>
+
+<div id="crash" class="modal"><div class="card"><h2>Crashed</h2><p id="crashWhy"></p><p class="muted">Better here than with the real drone. Slow down near obstacles, and remember Sport mode needs much more distance to stop.</p><div class="btns"><button id="crashReset" class="primary">Back to the H</button></div></div></div>
+
+<div id="wizard" class="modal"><div class="card"><h2>Set up your controller</h2><div id="wizBody"></div><div class="btns"><button id="wizClose">Close</button><button id="wizSkip">Skip</button><button id="wizNext" class="primary">Capture</button></div></div></div>
+
+<div id="help" class="modal"><div class="card"><h2>Controls</h2>
+<table>
+<tr><td>Left stick</td><td>Up/down = climb and descend. Left/right = turn on the spot.</td></tr>
+<tr><td>Right stick</td><td>Up/down = forward and back. Left/right = slide sideways.</td></tr>
+<tr><td>Left dial</td><td>Tilts the camera up and down. The mouse wheel works too.</td></tr><tr><td>Fn button</td><td>Recenters the camera.</td></tr><tr><td>Photo/Video</td><td>Switches what the shutter button does.</td></tr><tr><td>Pause button</td><td>Tap to brake and hover. Hold to return home.</td></tr>
+<tr><td>Start motors</td><td>Both sticks down and inward. Then raise the left stick slowly.</td></tr>
+<tr><td>Stop motors</td><td>After touchdown, hold the left stick down.</td></tr>
+<tr><td>Landing</td><td>You can land on any flat roof, deck or bridge. Come down slowly from above. Hitting a wall, a tree, a car or water is a crash.</td></tr><tr><td>Mode switch</td><td>C slow and smooth, N everyday, S fast. Sport turns obstacle sensing off, so the drone will not stop for you.</td></tr>
+</table>
+<p class="muted">No controller handy? Keyboard: <b>W S A D</b> left stick, <b>arrows</b> right stick, <b>Q E</b> camera, <b>1 2 3</b> modes, <b>T</b> take off, <b>L</b> land, <b>H</b> return home, <b>Space</b> pause, <b>P</b> shutter, <b>R</b> photo/video, <b>F</b> recenter camera, <b>V</b> view.</p>
+<p class="muted">The speeds here are close to a Mini-class drone but this is a practice tool. It does not replicate your exact model, and real wind, GPS and sensors behave differently. Follow your local drone rules before flying for real.</p>
+<div class="btns"><button id="soundBtn">Sound on</button><button id="helpClose" class="primary">Close</button></div></div></div>
+<script>/*__BUNDLE__*/</script>
+</body></html>

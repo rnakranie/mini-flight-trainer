@@ -1,0 +1,14 @@
+{
+  "name": "mini-flight-trainer",
+  "version": "1.0.0",
+  "description": "A browser-based drone flight simulator for learning to fly with a DJI RC-N3 controller (or the keyboard).",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.21.5",
+    "three": "0.160.0"
+  }
+}
