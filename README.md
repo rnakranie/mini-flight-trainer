@@ -21,6 +21,8 @@ city, is still here as `classic.html`.
 - **Free flight** with 10 beginner lessons, 9 landing spots to find and 20 golden orbs.
 - **Land on any flat roof**, from a brownstone to Central Park Tower at 472 m.
 - **Day, golden hour and night**, summer and autumn, and three wind settings.
+- **Street, store and landmark names** over the view, like a satellite map (press `N` to hide them).
+- **Settings** for wind, motor and city noise, stick response and motion blur.
 - **Cine, Normal and Sport modes**, camera gimbal, Return Home, and obstacle sensing that is off in Sport.
 - **Photos and videos are saved** to your computer, without the on-screen buttons.
 
@@ -28,7 +30,7 @@ city, is still here as `classic.html`.
 |---|---|
 | ![Menu](docs/menu.jpg) | ![Billionaires' Row by day](docs/day.jpg) |
 | ![The Mall](docs/mall.jpg) | ![Bow Bridge](docs/bow.jpg) |
-| ![Midtown](docs/mission.jpg) | ![Midtown at night](docs/night.jpg) |
+| ![Street and store names from above](docs/map.jpg) | ![Midtown at night](docs/night.jpg) |
 
 ## Connect your controller
 
@@ -70,6 +72,7 @@ city, is still here as `classic.html`.
 | `R` | Switch between photo and video |
 | `F` | Recenter the camera |
 | `V` | Change view |
+| `N` | Street and store names |
 | `M` | Mission menu |
 | `Backspace` | Restart |
 
@@ -86,6 +89,9 @@ In menus, the right stick picks a mission and both sticks down and inward starts
   drone, and real GPS, sensors and wind behave differently. Follow your local drone rules before
   you fly for real. Taking off or landing in Central Park is not allowed without a city permit.
 
+Store and place names are only labels to help you find your way. They belong to their owners, who are not
+involved in this project, and some positions are approximate.
+
 ## Build it yourself
 
 ```bash
@@ -93,7 +99,8 @@ npm install
 npm run build   # writes index.html
 ```
 
-The source is in `src/`: `main.js` (flight, lessons, setup), `game.js` (missions), `nyc.js` (the city and
+The source is in `src/`: `main.js` (flight, lessons, setup), `game.js` (missions), `labels.js` (names),
+`post.js` (final image effects), `nyc.js` (the city and
 park), `citydata.js` (packed building data), `rc.js` (controller link) and `page.html` (layout).
 `tools/` has the script that packed the building data and a controller test.
 

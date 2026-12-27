@@ -35,16 +35,16 @@ table{border-collapse:collapse;width:100%;font-size:13px}td{padding:4px 8px 4px 
 #result .card{text-align:center;max-width:420px}#rStars{font-size:58px;line-height:1.1}#rStars i{display:inline-block;animation:pop .4s backwards}@keyframes pop{0%{transform:scale(.2);opacity:0}70%{transform:scale(1.25)}}#rNums{display:flex;justify-content:center;gap:26px;font:600 25px var(--hud);margin:8px 0}#rXp{color:var(--accent)}#result .btns{justify-content:center}
 .inmenu #top,.inmenu #nav,.inmenu #sticks,.inmenu #acts,.inmenu #gimbal,.inmenu #reticle,.inmenu #lessons,.inmenu #toast,.inmenu #warn,.inmenu #roll{display:none!important}
 #loading{position:fixed;inset:0;z-index:30;background:var(--ink);display:grid;place-content:center;text-align:center;font:600 30px var(--hud)}#loading small{font:14px "Segoe UI",system-ui;color:var(--muted)}
-@media(max-width:1400px){#stat{display:none}}@media(max-width:1240px){#sticks,#fTime{display:none}#acts button{padding:6px 8px;font-size:13px}}@media(max-width:900px){#mIn{width:100%;padding:18px}.row{grid-template-columns:1fr 1fr}#acts{left:234px;flex-wrap:wrap}#top select{display:none}#objective,#lessons{width:230px}}
+@media(max-width:1500px){#stat,#fTime{display:none}#top{gap:6px}#top button,#top select{padding:5px 6px;font-size:12.5px}#zone{font-size:15px}}@media(max-width:1240px){#sticks,#fTime{display:none}#acts button{padding:6px 8px;font-size:13px}}@media(max-width:900px){#mIn{width:100%;padding:18px}.row{grid-template-columns:1fr 1fr}#acts{left:234px;flex-wrap:wrap}#top select{display:none}#objective,#lessons{width:230px}}
 @media(prefers-reduced-motion:reduce){#rStars i{animation:none}}
-.inmenu #rcPanel{top:auto;bottom:84px;left:44px}</style></head><body class="inmenu">
+.inmenu #rcPanel{top:auto;bottom:84px;left:44px}.sl{display:grid;grid-template-columns:170px 1fr 48px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.sl input[type=range]{width:100%;accent-color:var(--accent)}.sl input[type=checkbox]{width:19px;height:19px;accent-color:var(--accent);justify-self:start}.sl output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}.sl select{grid-column:2/4}</style></head><body class="inmenu">
 <div id="loading">Building Manhattan<small>About 8,000 real buildings. One moment.</small></div>
 <canvas id="view"></canvas><div id="reticle"></div><div id="way" style="display:none"><div id="wayArrow"></div><span id="wayD" class="num"></span></div>
 <div id="gimbal"><div id="gimbalMark"></div><span id="gimbalVal">0°</span></div><div id="flash"></div><div id="toast" class="toast" role="status"></div><div id="warn" style="display:none"></div><div id="roll"></div>
 <div id="top" class="panel"><button id="bMenu">Menu</button><button id="rcOpen"><span id="rcDot" class="dot"></span><span id="rcText">Controller not connected</span></button>
 <div class="modes" role="group" aria-label="Flight mode"><button id="mC" title="Cine (key 1)">C</button><button id="mN" title="Normal (key 2)">N</button><button id="mS" title="Sport (key 3)">S</button></div>
 <span id="zone"></span><span id="stat"></span><span class="spacer"></span>
-<select id="seaSel" aria-label="Season"><option value="autumn">Autumn</option><option value="summer">Summer</option></select><select id="timeSel" aria-label="Time of day"><option value="day">Day</option><option value="sunset">Golden hour</option><option value="night">Night</option></select><select id="windSel" aria-label="Wind"><option value="calm">Calm</option><option value="light">Breezy</option><option value="strong">Strong wind</option></select><select id="gfxSel" aria-label="Graphics quality"><option value="high">High graphics</option><option value="low">Fast graphics</option></select><button id="helpOpen">Controls</button>
+<select id="seaSel" aria-label="Season"><option value="autumn">Autumn</option><option value="summer">Summer</option></select><select id="timeSel" aria-label="Time of day"><option value="day">Day</option><option value="sunset">Golden hour</option><option value="night">Night</option></select><select id="windSel" aria-label="Wind"><option value="calm">Calm</option><option value="light">Breezy</option><option value="strong">Strong wind</option></select><select id="gfxSel" aria-label="Graphics quality"><option value="high">High graphics</option><option value="low">Fast graphics</option></select><button id="setOpen">Settings</button><button id="helpOpen">Controls</button>
 <span class="num" id="fTime">00:00</span><span class="batt num"><span class="battBar"><div id="battFill"></div></span><span id="batt">100%</span></span></div>
 <div id="rcPanel" class="panel">
   <div class="ph"><h3>Your controller</h3><button id="rcClose" aria-label="Close controller panel" title="Close (Esc)">✕</button></div>
@@ -67,11 +67,19 @@ table{border-collapse:collapse;width:100%;font-size:13px}td{padding:4px 8px 4px 
 <div id="acts" class="panel"><button id="bTakeoff" class="primary">Take off</button><button id="bRth">Return home</button><button id="bPause">Pause</button><button id="bPhoto">Photo</button><button id="bRec">Video mode</button><button id="bView">View</button><button id="bReset">Restart</button></div>
 <div id="menu" class="show"><div id="mIn"><h1>Central Park<br>Drone Pilot</h1><p id="mSub">Learn to fly over the real streets and rooftops of Manhattan, with your own controller or the keyboard.</p>
 <div id="mProg"><span id="mRank"></span><div class="bar"><div id="mBar"></div></div><span id="mXp" class="num muted"></span><span id="mStars" class="num muted"></span></div><div id="mList"></div><p id="mBlurb"></p>
-<div id="mBtns"><button id="mFree" class="primary">Free flight and lessons</button><button id="mRc">Connect controller</button><button id="mHelp">Controls</button></div></div></div>
+<div id="mBtns"><button id="mFree" class="primary">Free flight and lessons</button><button id="mRc">Connect controller</button><button id="mSet">Settings</button><button id="mHelp">Controls</button></div></div></div>
 <div id="result" class="modal"><div class="card"><h2 id="rName"></h2><div id="rStars"></div><div id="rNums" class="num"><span id="rTime"></span><span id="rXp"></span></div><p id="rNote" class="muted"></p><div class="btns"><button id="rMenu">Missions</button><button id="rRetry">Fly again</button><button id="rNext" class="primary">Next mission</button></div></div></div>
 <div id="crash" class="modal"><div class="card"><h2>Crashed</h2><p id="crashWhy"></p><p class="muted">Better here than with the real drone. Slow down near obstacles, and remember that Sport mode will not stop for you.</p><div class="btns"><button id="crashMenu">Missions</button><button id="crashReset" class="primary">Try again</button></div></div></div>
 <div id="wizard" class="modal"><div class="card"><h2>Set up your controller</h2><div id="wizBody"></div><div class="btns"><button id="wizClose">Close</button><button id="wizSkip">Skip</button><button id="wizNext" class="primary">Capture</button></div></div></div>
 
+<div id="settings" class="modal"><div class="card"><h2>Settings</h2>
+<label class="sl"><span>Wind noise</span><input id="s-wind" type="range" min="0" max="100" step="5"><output id="o-wind"></output></label>
+<label class="sl"><span>Motor noise</span><input id="s-motor" type="range" min="0" max="100" step="5"><output id="o-motor"></output></label>
+<label class="sl"><span>City and park noise</span><input id="s-city" type="range" min="0" max="100" step="5"><output id="o-city"></output></label>
+<label class="sl"><span>Stick response</span><select id="s-feel"><option value="soft">Gentle</option><option value="std">Standard</option><option value="quick">Quick</option></select></label>
+<label class="sl ck"><span>Street and store names (N)</span><input id="s-labels" type="checkbox"></label>
+<label class="sl ck"><span>Motion blur</span><input id="s-blur" type="checkbox"></label>
+<div class="btns"><button id="setClose" class="primary">Done</button></div></div></div>
 <div id="help" class="modal"><div class="card"><h2>Controls</h2>
 <table>
 <tr><td>Left stick</td><td>Up/down = climb and descend. Left/right = turn on the spot.</td></tr>
@@ -81,7 +89,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}td{padding:4px 8px 4px 
 <tr><td>Stop motors</td><td>After touchdown, hold the left stick down.</td></tr>
 <tr><td>Landing</td><td>You can land on any flat roof, deck or bridge. Come down slowly from above. Hitting a wall, a tree, a car or water is a crash.</td></tr><tr><td>In menus</td><td>Right stick picks a mission. Both sticks down and inward starts it.</td></tr><tr><td>Mode switch</td><td>C slow and smooth, N everyday, S fast. Sport turns obstacle sensing off, so the drone will not stop for you.</td></tr>
 </table>
-<p class="muted">No controller handy? Keyboard: <b>W S A D</b> left stick, <b>arrows</b> right stick, <b>Q E</b> camera, <b>1 2 3</b> modes, <b>T</b> take off, <b>L</b> land, <b>H</b> return home, <b>Space</b> pause, <b>P</b> shutter, <b>R</b> photo/video, <b>F</b> recenter camera, <b>V</b> view, <b>M</b> menu.</p>
+<p class="muted">No controller handy? Keyboard: <b>W S A D</b> left stick, <b>arrows</b> right stick, <b>Q E</b> camera, <b>1 2 3</b> modes, <b>T</b> take off, <b>L</b> land, <b>H</b> return home, <b>Space</b> pause, <b>P</b> shutter, <b>R</b> photo/video, <b>F</b> recenter camera, <b>V</b> view, <b>N</b> names, <b>M</b> menu.</p>
 <p class="muted">The speeds here are close to a Mini-class drone but this is a practice tool. It does not replicate your exact model, and real wind, GPS and sensors behave differently. <b>Real drones are not allowed to take off or land in Central Park without a city permit</b>, so enjoy it here.</p>
 <div class="btns"><button id="soundBtn">Sound on</button><button id="helpClose" class="primary">Close</button></div></div></div>
 <script type="module">/*__BUNDLE__*/</script></body></html>

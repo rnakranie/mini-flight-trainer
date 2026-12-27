@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { RCLink, buildDuml, crc8, crc16 } from './rc.js';
 import { buildWorld, hitAt, surfaceAt, highestOnLine, colliders, terrain, BOUNDS, stZ, SHAPES } from './nyc.js';
 import { makeGame } from './game.js';
+import { makePost } from './post.js';
+import { makeLabels, whereAt } from './labels.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -27,7 +29,11 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(70, 1, .08, 9000);
 
-const world = await buildWorld(scene), sun = world.sun;
+const world = await buildWorld(scene), sun = world.sun; world.initGpu(renderer);
+const post = makePost(renderer), labels = makeLabels();
+// Personal settings, kept in this browser.
+const SET = { feel: 'std', wind: 35, motor: 70, city: 60, labels: true, blur: true }; try { Object.assign(SET, JSON.parse(localStorage.getItem('mft-settings'))); } catch {}
+const FEEL = { soft: { t: 1.35, g: .75 }, std: { t: 1, g: 1 }, quick: { t: .7, g: 1.25 } };
 world.surface = (x, y, z) => surfaceAt(x, y, z).h; world.ground = terrain;
 world.bestRoof = (x, z, lo, hi) => { let b = null, bd = 1e9; for (const c of colliders) { if (!c.poly || c.h < lo || c.h > hi || c.hx < 9 || c.hz < 9 || c.x < 575) continue; const d = Math.hypot(c.x - x, c.z - z); if (d < bd && surfaceAt(c.x, 999, c.z).box === c && [0, 1, 2, 3, 4, 5].every(a => !hitAt(c.x + Math.cos(a) * 5, c.h + .3, c.z + Math.sin(a) * 5) && surfaceAt(c.x + Math.cos(a) * 5, 999, c.z + Math.sin(a) * 5).box === c)) { b = c; bd = d; } } return b; };
 let graphics = 'high';
@@ -119,7 +125,7 @@ addEventListener('keydown', e => {
   const c = e.code;
   if (c === 'Digit1') setMode('C'); if (c === 'Digit2') setMode('N'); if (c === 'Digit3') setMode('S');
   if (c === 'KeyT') takeoff(); if (c === 'KeyL') land(); if (c === 'KeyH') rth(); if (c === 'Space') { e.preventDefault(); pause(); }
-  if (c === 'KeyV') cycleView(); if (c === 'KeyP') shutter(); if (c === 'KeyR') toggleCap(); if (c === 'KeyF') recenterCam(); if (c === 'Backspace') game.retry(); if (c === 'Escape' || c === 'KeyM') game.openMenu(); if (c === 'Enter' && $('result').classList.contains('show')) game.nextMission(); if (c === 'Enter' && $('crash').classList.contains('show')) game.retry();
+  if (c === 'KeyN') { SET.labels = !SET.labels; $('s-labels').checked = SET.labels; keepSet(); say(SET.labels ? 'Names on' : 'Names off', 1.2); } if (c === 'KeyV') cycleView(); if (c === 'KeyP') shutter(); if (c === 'KeyR') toggleCap(); if (c === 'KeyF') recenterCam(); if (c === 'Backspace') game.retry(); if (c === 'Escape' || c === 'KeyM') game.openMenu(); if (c === 'Enter' && $('result').classList.contains('show')) game.nextMission(); if (c === 'Enter' && $('crash').classList.contains('show')) game.retry();
   sound.start();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -157,7 +163,7 @@ const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Ve
 function step(dt) {
   { const f = surfaceAt(S.pos.x, S.pos.y, S.pos.z); S.surf = f.h; S.surfBox = f.box; S.surfWater = f.water; S.agl = Math.max(0, S.pos.y - f.h); }
   gatherSticks(dt);
-  const st = S.sticks, M = MODES[S.mode];
+  const st = S.sticks, M = MODES[S.mode], F = FEEL[SET.feel] || FEEL.std;
   lessons.watch(st);
   if (game.menu || game.done) { game.sticks(st, dt); S.motor = damp(S.motor, 0, .3, dt); return; }
   // Combination stick command: both sticks down and inward (or outward) starts the motors.
@@ -186,13 +192,15 @@ function step(dt) {
     const p = brake ? 0 : expo(st.rv), r = brake ? 0 : expo(st.rh);
     tVx = (fwd.x * p + right.x * r) * M.speed; tVz = (fwd.z * p + right.z * r) * M.speed;
     tVy = brake ? 0 : st.lv >= 0 ? expo(st.lv) * M.up : expo(st.lv) * M.down;
-    tYaw = brake ? 0 : -expo(st.lh) * M.yaw * DEG;
-    // Obstacle sensing in Cine and Normal: refuses to fly into things. Sport has none.
-    S.avoid = false;
-    const tSp = Math.hypot(tVx, tVz);
-    if (S.mode !== 'S' && tSp > .1) {
-      const look = 3 + Math.hypot(S.vel.x, S.vel.z) * (M.tau + .3), dx = tVx / tSp, dz = tVz / tSp;
-      for (let d = .5; d <= look; d += .5) if (hitAt(S.pos.x + dx * d, S.pos.y, S.pos.z + dz * d) || terrain(S.pos.x + dx * d, S.pos.z + dz * d) > S.pos.y - .3) { tVx = tVz = 0; S.avoid = true; break; }
+    tYaw = brake ? 0 : -expo(st.lh) * M.yaw * F.g * DEG;
+    // Obstacle sensing in Cine and Normal: eases off as something gets close, so it never slams to a stop. Sport has none.
+    S.avoid = false; S.sense = false;
+    const tSp = Math.hypot(tVx, tVz), v0 = Math.hypot(S.vel.x, S.vel.z);
+    const gapTo = (dx, dz, look) => { for (let d = .4; d <= look; d += .4) { const x = S.pos.x + dx * d, z = S.pos.z + dz * d; if (hitAt(x, S.pos.y, z) || terrain(x, z) > S.pos.y - .3) return d; } return 1e9; };
+    if (S.mode !== 'S') {
+      if (tSp > .1) { const D = gapTo(tVx / tSp, tVz / tSp, 3 + Math.max(tSp, v0) * 1.1); if (D < 1e8) { const k = Math.min(1, Math.max(0, D - 2) / tSp); tVx *= k; tVz *= k; S.sense = k < 1; S.avoid = k < .1; } }
+      // Also watch where the drone is actually drifting, for example just after letting go of the stick.
+      if (v0 > 1 && gapTo(S.vel.x / v0, S.vel.z / v0, 2 + v0 * .7) < 1e8) S.sense = true;
     }
   } else if (S.state === 'takeoff') {
     tVy = 1.1; if (S.pos.y >= S.takeoffAlt) { S.state = 'fly'; say('Hovering. You have control.', 2); }
@@ -220,12 +228,12 @@ function step(dt) {
     // Wind: small push that the hover system mostly (not fully) cancels.
     const W = WIND[S.wind].w; S.gustT -= dt;
     if (S.gustT <= 0) { S.gustT = 1 + Math.random() * 2.5; S.gust.set(Math.random() - .3, 0, Math.random() - .5).multiplyScalar(W); }
-    const tau = S.paused > 0 ? .35 : (S.state === 'fly' ? M.tau : .7);
+    const tau = S.paused > 0 ? .35 : S.state === 'fly' && S.sense && S.mode !== 'S' ? .25 : (S.state === 'fly' ? M.tau * F.t : .7);
     const prevX = S.vel.x, prevZ = S.vel.z;
     S.vel.x = damp(S.vel.x, tVx + S.gust.x * .3, tau, dt);
     S.vel.z = damp(S.vel.z, tVz + S.gust.z * .3, tau, dt);
     S.vy = damp(S.vy, tVy, S.state === 'fly' ? .35 : .4, dt);
-    S.yawRate = damp(S.yawRate, tYaw, M.yawTau, dt);
+    S.yawRate = damp(S.yawRate, tYaw, M.yawTau * F.t, dt);
     S.yaw = wrap(S.yaw + S.yawRate * dt);
     S.pos.x += S.vel.x * dt; S.pos.z += S.vel.z * dt; S.pos.y += S.vy * dt;
     if (S.pos.y > MAX_ALT) { S.pos.y = MAX_ALT; S.vy = Math.min(S.vy, 0); if (S.msgT <= 0) say(`Altitude limit: ${MAX_ALT} m.`, 3, 'warn'); }
@@ -293,12 +301,11 @@ function render(dt, t) {
   if (game.menu) { // slow aerial tour behind the menu
     drone.visible = false; const a = t * .035 + 2.1; cam.fov = 55; cam.position.set(120 + Math.cos(a) * 420, 190, 180 + Math.sin(a) * 560); cam.lookAt(120, 60, 420);
   } else if (S.view === 'fpv') {
-    drone.visible = false; const f = 72 + clamp(Math.hypot(S.vel.x, S.vel.z) - 9, 0, 7) * .9;
-    cam.fov = damp(cam.fov, f, .3, dt); cam.position.set(S.pos.x + fwdV.x * .18, Math.max(S.pos.y + .03, S.surf + .32), S.pos.z + fwdV.z * .18);
+    drone.visible = false; cam.fov = 72; cam.position.set(S.pos.x + fwdV.x * .18, Math.max(S.pos.y + .03, S.surf + .32), S.pos.z + fwdV.z * .18);
     cam.rotation.set(S.gimbal * DEG, S.yaw, 0, 'YXZ');
   } else if (S.view === 'chase') {
     drone.visible = true; cam.fov = 62;
-    const d = 2.1, h = .65;
+    const d = 2.4, h = .8;
     tmp.set(S.pos.x - fwdV.x * d, S.pos.y + h, S.pos.z - fwdV.z * d); tmp.y = Math.max(tmp.y, surfaceAt(tmp.x, tmp.y, tmp.z).h + .4);
     cam.position.lerp(tmp, 1 - Math.exp(-dt * 7)); cam.lookAt(S.pos.x + fwdV.x * .6, S.pos.y + .1, S.pos.z + fwdV.z * .6);
   } else {
@@ -309,7 +316,11 @@ function render(dt, t) {
   }
   cam.near = S.view === 'fpv' || game.menu ? clamp(S.agl * .03, .1, .8) : .12; cam.aspect = vw / vh; cam.updateProjectionMatrix(); game.marker();
   world.update(dt, t, S, cam.position);
-  if (!window.__noRender) renderer.render(scene, cam); if (snap) keepPhoto();
+  if (!window.__noRender) {
+    cam.updateMatrixWorld(); const hi = graphics === 'high', L = world.look(); world.mirror(cam, hi);
+    if (hi) post.render(scene, cam, { ...L, dt, blur: SET.blur && !game.menu ? .55 : 0, near: S.view === 'fpv' ? 0 : 5 }); else { renderer.setRenderTarget(null); renderer.render(scene, cam); }
+    if (SET.labels && !game.menu) { labels.update(cam, t, vw, vh, S.agl); renderer.autoClear = false; renderer.render(labels.scene, cam); renderer.autoClear = true; }
+  } if (snap) keepPhoto();
 }
 
 /* ───────────── audio ───────────── */
@@ -328,8 +339,8 @@ const sound = {
   },
   update() {
     if (!this.ctx) return; const lvl = this.on ? S.motor : 0, c = this.ctx;
-    this.gain.gain.setTargetAtTime(lvl * .05, c.currentTime, .08);
-    const v = Math.hypot(S.vel.x, S.vel.z, S.vy); this.wind.g.gain.setTargetAtTime(this.on ? Math.min(.5, v * .022 + world.windAmt * .06) : 0, c.currentTime, .2); this.wind.b.frequency.setTargetAtTime(400 + v * 90, c.currentTime, .2); this.city.g.gain.setTargetAtTime(this.on ? (/Side|Midtown|Row|Harlem/.test(world.zone) ? .55 : .2) / (1 + S.agl * .01) : 0, c.currentTime, .6);
+    this.gain.gain.setTargetAtTime(lvl * .07 * SET.motor / 100, c.currentTime, .08);
+    const v = Math.hypot(S.vel.x, S.vel.z, S.vy); this.wind.g.gain.setTargetAtTime(this.on ? Math.min(.5, v * .022 + world.windAmt * .06) * SET.wind / 100 : 0, c.currentTime, .2); this.wind.b.frequency.setTargetAtTime(400 + v * 90, c.currentTime, .2); this.city.g.gain.setTargetAtTime(this.on ? (/Side|Midtown|Row|Harlem/.test(world.zone) ? .55 : .2) / (1 + S.agl * .01) * SET.city / 60 : 0, c.currentTime, .6);
     this.oscs.forEach(({ o, m }) => o.frequency.setTargetAtTime((90 + S.motor * 300) * m, c.currentTime, .08));
   },
   blip(f, d, type = 'square') { if (!this.ctx || !this.on) return; const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; g.gain.value = .05; g.gain.exponentialRampToValueAtTime(.0005, c.currentTime + d); o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + d); },
@@ -563,7 +574,7 @@ const stateText = { off: 'Ready to take off', armed: 'Motors on', takeoff: 'Taki
 function hud() {
   $('hAlt').textContent = S.pos.y.toFixed(1); $('hDist').textContent = homeD().toFixed(0);
   $('hSpd').textContent = Math.hypot(S.vel.x, S.vel.z).toFixed(1); $('hVs').textContent = S.vy.toFixed(1);
-  $('stat').textContent = stateText[S.state]; if ($('zone').textContent !== world.zone) $('zone').textContent = world.zone; $('hAgl').textContent = S.agl.toFixed(1); explore.tickHud(); $('batt').textContent = Math.round(S.battery) + '%';
+  $('stat').textContent = stateText[S.state]; { const z = /Park|Meadow|Ramble|Reservoir|Woods/.test(world.zone) ? world.zone : whereAt(S.pos.x, S.pos.z); if ($('zone').textContent !== z) $('zone').textContent = z; } $('hAgl').textContent = S.agl.toFixed(1); explore.tickHud(); $('batt').textContent = Math.round(S.battery) + '%';
   $('battFill').style.width = S.battery + '%'; $('battFill').style.background = S.battery < 20 ? '#ff5a4d' : S.battery < 35 ? '#ffb020' : '#49d17d';
   $('fTime').textContent = fmtT(S.flightT); for (const m of 'CNS') $('m' + m).classList.toggle('on', S.mode === m);
   $('gimbalMark').style.top = ((20 - S.gimbal) / 110 * 100) + '%'; $('gimbalVal').textContent = Math.round(S.gimbal) + '°';
@@ -601,6 +612,10 @@ on('bConnect', async () => {
 function waitThenWizard(what) { if (!what) return; let t = 0; const iv = setInterval(() => { t += 200; if (rc.live) { clearInterval(iv); wiz.open(what); } else if (t > 15000 || rc.state === 'off') clearInterval(iv); }, 200); }
 let wasLive = false; setInterval(() => { const l = rc.live; if (l && !wasLive) setTimeout(closeRc, 900); wasLive = l; }, 200);
 on('mRc', () => $('rcPanel').classList.toggle('open')); on('mHelp', () => $('help').classList.add('show'));
+on('setOpen', () => $('settings').classList.add('show')); on('setClose', () => $('settings').classList.remove('show')); on('mSet', () => $('settings').classList.add('show'));
+const keepSet = () => { try { localStorage.setItem('mft-settings', JSON.stringify(SET)); } catch {} };
+for (const k of ['wind', 'motor', 'city']) { const e = $('s-' + k), o = $('o-' + k), u = () => { o.textContent = SET[k] ? SET[k] + '%' : 'Off'; }; e.value = SET[k]; u(); e.addEventListener('input', () => { SET[k] = +e.value; u(); keepSet(); sound.start(); }); }
+$('s-feel').value = SET.feel; $('s-feel').addEventListener('change', e => { SET.feel = e.target.value; keepSet(); e.target.blur(); }); for (const k of ['labels', 'blur']) { $('s-' + k).checked = SET[k]; $('s-' + k).addEventListener('change', e => { SET[k] = e.target.checked; keepSet(); e.target.blur(); }); }
 on('rcOpen', () => $('rcPanel').classList.toggle('open'));
 // The controller panel closes with its button, Esc, a click anywhere else, or by itself once the sticks are live.
 const closeRc = () => $('rcPanel').classList.remove('open');
@@ -627,10 +642,10 @@ viewLabel(); lessons.draw(); explore.draw(); $('exploreBody').style.display = 'n
 
 let last = performance.now(), hudT = 0, simT = 0; const perf = { t: 0, n: 0, last: performance.now() };
 function frame(now) {
-  const dt = Math.min((now - last) / 1000, .05); last = now; simT += dt;
+  const dt = Math.min((now - last) / 1000, .2); last = now; simT += dt;
   if (S.msgT > 0 && (S.msgT -= dt) <= 0) $('toast').classList.remove('show');
   wiz.update((now - (frame.w || now)) / 1000); frame.w = now;
-  if (S.state !== 'crashed') step(Math.max(dt, .001));
+  for (let n = Math.max(1, Math.ceil(dt / .017)), i = 0; i < n; i++) if (S.state !== 'crashed') step(Math.max(dt / n, .0005));
   render(dt, simT); sound.update();
   // Resolution follows the frame rate: smooth flying matters more than sharpness.
   if (!window.__noAuto && !document.hidden) { perf.t += Math.min((now - perf.last) / 1000, .25); perf.n++; if (perf.t > 2) { const f = perf.n / perf.t, top = graphics === 'high' ? Math.min(devicePixelRatio, 1.5) : Math.min(devicePixelRatio, 1); let q = dpr; if (f < 42) q = Math.max(.6, dpr * .85); else if (f > 57 && dpr < top) q = Math.min(top, dpr * 1.08); if (f < 26 && dpr <= .61 && graphics === 'high') { $('gfxSel').value = 'low'; $('gfxSel').dispatchEvent(new Event('change')); q = .75; } if (q !== dpr) { dpr = q; renderer.setPixelRatio(dpr); resize(); } perf.t = perf.n = 0; } } perf.last = now;
@@ -640,4 +655,4 @@ function frame(now) {
 setTime('sunset'); $('loading').remove(); requestAnimationFrame(frame);
 
 // Exposed for automated checks.
-window.__sim = { game, render, renderer, cam, setTime, world, explore, surfaceAt, hitAt, terrain, S, rc, lessons, wiz, kb, keys, takeoff, land, rth, reset, step, colliders, setMode, buildDuml, crc8, crc16, MODES };
+window.__sim = { SET, labels, game, render, renderer, cam, setTime, world, explore, surfaceAt, hitAt, terrain, S, rc, lessons, wiz, kb, keys, takeoff, land, rth, reset, step, colliders, setMode, buildDuml, crc8, crc16, MODES };
