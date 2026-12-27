@@ -1,40 +1,33 @@
-# Mini Flight Trainer
+# Mini Flight Trainer: New York
 
-A free drone flight simulator that runs in your browser. Plug in a DJI RC-N3 controller and practise
-with the real sticks before you fly the real drone. No controller? The keyboard works too.
+A free drone flight game that runs in your browser. Fly Central Park and Billionaires' Row with a real
+DJI RC-N3 controller, or with the keyboard.
 
-![Flying over the city](docs/city.png)
+![Central Park from the top of Central Park Tower](docs/top.jpg)
 
 **Not affiliated with DJI.** This is an independent practice tool. See [NOTICE.md](NOTICE.md).
 
 ## Try it
 
-Open the live version: `https://rnakranie.github.io/mini-flight-trainer/`
-(or download `index.html` and open it in Chrome or Edge, no install needed).
-
-You need **Chrome or Edge on a computer**. Firefox and Safari can't talk to USB controllers, so they
-only work with the keyboard.
+Live version: https://rnakranie.github.io/mini-flight-trainer/ (or download `index.html` and open it in
+Chrome or Edge; nothing to install, no internet needed). The first version, with its garden, jungle and
+city, is still here as `classic.html`.
 
 ## What's in it
 
-- **Real controller input** from a DJI RC-N3 over USB: both sticks, the camera dial, the C / N / S
-  mode switch and the buttons.
-- **Cine, Normal and Sport modes** with different speed and handling. Obstacle sensing works in
-  Cine and Normal, and is off in Sport, like the real thing.
-- **Takeoff, landing and Return Home**, including the stick combination that starts the motors.
-- **Camera gimbal** you tilt with the dial, a Fn button to recenter, and a photo/video switch.
-- **Three connected areas:** a garden with your H landing pad, a dense jungle with a river,
-  waterfall, temple and treehouse, and a city with traffic, towers and a Ferris wheel.
-- **Land on any flat roof.** Come down slowly onto a building, deck, bridge or the temple steps.
-  Hit a wall, tree, car, person or water and it's a crash.
-- **10 short lessons** from your first takeoff to landing on the H by hand.
-- **Explore tab and golden orbs** to give you something to find.
-- **Day, golden hour and night**, wind settings, and birds, people and traffic that react to you.
+- **Real Manhattan:** about 8,000 real building footprints and heights around Central Park, from NYC Open
+  Data, on the real street grid, plus the Midtown skyline to the south.
+- **12 missions in 4 levels**, with stars, XP and ranks. Your progress is saved in your browser.
+- **Free flight** with 10 beginner lessons, 9 landing spots to find and 20 golden orbs.
+- **Land on any flat roof**, from a brownstone to Central Park Tower at 472 m.
+- **Day, golden hour and night**, summer and autumn, and three wind settings.
+- **Cine, Normal and Sport modes**, camera gimbal, Return Home, and obstacle sensing that is off in Sport.
+- **Photos and videos are saved** to your computer, without the on-screen buttons.
 
 | | |
 |---|---|
-| ![Jungle temple](docs/temple.png) | ![Waterfall and lake](docs/lake.png) |
-| ![City at night](docs/night.png) | |
+| ![Menu](docs/menu.jpg) | ![Billionaires' Row by day](docs/day.jpg) |
+| ![Bow Bridge](docs/bow.jpg) | ![Midtown at night](docs/night.jpg) |
 
 ## Connect your controller
 
@@ -76,18 +69,21 @@ only work with the keyboard.
 | `R` | Switch between photo and video |
 | `F` | Recenter the camera |
 | `V` | Change view |
+| `M` | Mission menu |
+| `Backspace` | Restart |
+
+In menus, the right stick picks a mission and both sticks down and inward starts it.
 
 ## Honest limits
 
-- **Tested hardware:** the sticks have been confirmed on one RC-N3. The camera dial, mode switch and
-  buttons are detected automatically and haven't been confirmed on real hardware yet. Reports from
-  other controllers (RC-N1, RC-N2 and others) are very welcome.
+- **Tested hardware:** used on one RC-N3 so far. This version was tested with a simulated controller.
+  Reports from other controllers (RC-N1, RC-N2 and others) are very welcome.
 - **Windows only so far.** It may work on macOS or Linux, but that hasn't been tried.
-- **Photo and video are simulated.** The buttons flash the screen and run a timer, but nothing is
-  saved to your computer yet.
+- **What is real on the map:** building shapes, roof heights and streets. Ponds, paths, trees and landmarks
+  in the park are placed by hand, and the famous towers are simplified models.
 - **It's a practice tool, not a copy of your drone.** Speeds are approximate values for a small
   drone, and real GPS, sensors and wind behave differently. Follow your local drone rules before
-  you fly for real.
+  you fly for real. Taking off or landing in Central Park is not allowed without a city permit.
 
 ## Build it yourself
 
@@ -96,8 +92,9 @@ npm install
 npm run build   # writes index.html
 ```
 
-The source is in `src/`: `main.js` (flight, lessons, setup), `world.js` (scenery and collisions),
-`rc.js` (controller link) and `page.html` (layout and styles). `index.html` is the bundled result.
+The source is in `src/`: `main.js` (flight, lessons, setup), `game.js` (missions), `nyc.js` (the city and
+park), `citydata.js` (packed building data), `rc.js` (controller link) and `page.html` (layout).
+`tools/` has the script that packed the building data and a controller test.
 
 ## License
 
