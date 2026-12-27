@@ -59,24 +59,26 @@ city, is still here as `classic.html`.
 
 ## Keyboard controls
 
+The keyboard works whenever a DJI remote isn't connected. Once it connects, the remote does the flying.
+
 | Key | Action |
 |---|---|
-| `W` `S` / `A` `D` | Left stick: climb and descend / turn |
-| Arrow keys | Right stick: forward and back / sideways |
-| `Q` `E` or mouse wheel | Tilt the camera |
+| `W` `S` | Fly forward and back |
+| `A` `D` | Turn (slide sideways while mouse look is on) |
+| `Q` `E` | Slide left and right |
+| `Space` / `C` | Up / down (`Space` also takes off) |
+| `Shift` (hold) | Go fast: Sport mode, with obstacle sensing off |
+| Click the view | Mouse look. Click again for a photo, `Esc` to free the mouse |
+| Arrow keys | Turn, and tilt the camera |
+| `F` | Take off or land |
+| `X` / `H` | Brake and hover / return home |
+| `P` `B` `R` | Shutter, photo or video, recenter the camera |
 | `1` `2` `3` | Cine, Normal, Sport |
-| `T` / `L` | Take off / land |
-| `H` | Return home |
-| `Space` | Pause: brake and hover |
-| `P` | Shutter (photo, or start/stop video) |
-| `R` | Switch between photo and video |
-| `F` | Recenter the camera |
-| `V` | Change view |
-| `N` | Street and store names |
-| `M` | Mission menu |
+| `V` `N` `K` `M` | View, names, key hints, mission menu |
 | `Backspace` | Restart |
 
-In menus, the right stick picks a mission and both sticks down and inward starts it.
+In menus, use the arrow keys or `W A S D` and `Enter`. On a remote, the right stick picks a mission and both
+sticks down and inward starts it. To make the keys copy the two drone sticks instead, open **Settings**.
 
 ## Honest limits
 

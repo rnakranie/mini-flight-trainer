@@ -32,7 +32,7 @@ const cam = new THREE.PerspectiveCamera(70, 1, .08, 9000);
 const world = await buildWorld(scene), sun = world.sun; world.initGpu(renderer);
 const post = makePost(renderer), labels = makeLabels();
 // Personal settings, kept in this browser.
-const SET = { feel: 'std', wind: 35, motor: 70, city: 60, labels: true, blur: true }; try { Object.assign(SET, JSON.parse(localStorage.getItem('mft-settings'))); } catch {}
+const SET = { feel: 'std', wind: 35, motor: 70, city: 60, labels: true, blur: true, keys: 'game', mouse: 50, hints: true }; try { Object.assign(SET, JSON.parse(localStorage.getItem('mft-settings'))); } catch {}
 const FEEL = { soft: { t: 1.35, g: .75 }, std: { t: 1, g: 1 }, quick: { t: .7, g: 1.25 } };
 world.surface = (x, y, z) => surfaceAt(x, y, z).h; world.ground = terrain;
 world.bestRoof = (x, z, lo, hi) => { let b = null, bd = 1e9; for (const c of colliders) { if (!c.poly || c.h < lo || c.h > hi || c.hx < 9 || c.hz < 9 || c.x < 575) continue; const d = Math.hypot(c.x - x, c.z - z); if (d < bd && surfaceAt(c.x, 999, c.z).box === c && [0, 1, 2, 3, 4, 5].every(a => !hitAt(c.x + Math.cos(a) * 5, c.h + .3, c.z + Math.sin(a) * 5) && surfaceAt(c.x + Math.cos(a) * 5, 999, c.z + Math.sin(a) * 5).box === c)) { b = c; bd = d; } } return b; };
@@ -119,19 +119,45 @@ function viewLabel() { $('bView').textContent = { fpv: 'View: Camera', chase: 'V
 
 /* ───────────── input ───────────── */
 const keys = {}, kb = { lh: 0, lv: 0, rh: 0, rv: 0, dial: 0 };
+// Two keyboard layouts. 'game': W A S D and mouse, like a city driving game. 'sticks': the keys mirror the two drone sticks.
+// The remote always has priority: while it is connected, it does the flying and the keys only work as shortcuts.
+const gameKeys = () => SET.keys !== 'sticks', kbFlies = () => !rc.live, modalOpen = () => ['settings', 'help', 'wizard'].some(k => $(k).classList.contains('show'));
+const clearKeys = () => { for (const k in keys) keys[k] = false; };
+addEventListener('blur', clearKeys);
 addEventListener('keydown', e => {
-  if (/INPUT|SELECT/.test(e.target.tagName)) return; if (game.menu && e.code !== 'Escape') return;
-  keys[e.code] = true; if (e.repeat) return;
-  const c = e.code;
+  if (/INPUT|SELECT/.test(e.target.tagName) || e.ctrlKey || e.altKey || e.metaKey) return; const c = e.code;
+  if (modalOpen()) { if (c === 'Escape' && !$('wizard').classList.contains('show')) for (const k of ['settings', 'help']) $(k).classList.remove('show'); return; }
+  if (game.key(c, e)) { e.preventDefault(); return; }
+  if (game.menu || game.done) return;
+  if (/^(Arrow|Space|Tab)/.test(c)) { e.preventDefault(); document.activeElement?.blur?.(); }
+  keys[c] = true; if (e.repeat) return;
+  const G = gameKeys(), ground = ['off', 'armed'].includes(S.state);
   if (c === 'Digit1') setMode('C'); if (c === 'Digit2') setMode('N'); if (c === 'Digit3') setMode('S');
-  if (c === 'KeyT') takeoff(); if (c === 'KeyL') land(); if (c === 'KeyH') rth(); if (c === 'Space') { e.preventDefault(); pause(); }
-  if (c === 'KeyN') { SET.labels = !SET.labels; $('s-labels').checked = SET.labels; keepSet(); say(SET.labels ? 'Names on' : 'Names off', 1.2); } if (c === 'KeyV') cycleView(); if (c === 'KeyP') shutter(); if (c === 'KeyR') toggleCap(); if (c === 'KeyF') recenterCam(); if (c === 'Backspace') game.retry(); if (c === 'Escape' || c === 'KeyM') game.openMenu(); if (c === 'Enter' && $('result').classList.contains('show')) game.nextMission(); if (c === 'Enter' && $('crash').classList.contains('show')) game.retry();
+  if (c === 'KeyT') takeoff(); if (c === 'KeyL') land(); if (c === 'KeyH') rth(); if (c === 'KeyP') shutter(); if (c === 'KeyV') cycleView();
+  if (c === 'KeyN') { SET.labels = !SET.labels; $('s-labels').checked = SET.labels; keepSet(); say(SET.labels ? 'Names on' : 'Names off', 1.2); }
+  if (c === 'KeyK') { SET.hints = !SET.hints; keepSet(); }
+  if (G) { if (c === 'KeyF') ground ? takeoff() : land(); if (c === 'Space' && ground && kbFlies()) takeoff(); if (c === 'KeyX') pause(); if (c === 'KeyR') recenterCam(); if (c === 'KeyB') toggleCap(); }
+  else { if (c === 'Space') pause(); if (c === 'KeyR') toggleCap(); if (c === 'KeyF') recenterCam(); }
+  if (c === 'Backspace') game.retry(); if (c === 'Escape' || c === 'KeyM') game.openMenu();
   sound.start();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+/* mouse look: click the view to start, Esc to let go */
+let mx = 0, my = 0; const locked = () => document.pointerLockElement === canvas;
+canvas.addEventListener('mousedown', e => { if (game.menu || game.done || S.state === 'crashed' || !gameKeys() || !kbFlies()) return; sound.start(); if (!locked()) { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } else if (e.button === 0) shutter(); else if (e.button === 2) toggleCap(); });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('mousemove', e => { if (locked()) { mx += clamp(e.movementX, -120, 120); my += clamp(e.movementY, -120, 120); } });
+document.addEventListener('pointerlockchange', () => { mx = my = 0; if (locked()) say('Mouse look on. Click for a photo, Esc to free the mouse.', 2.5); });
+let boost = null;
 function readKeyboard(dt) {
-  const ramp = (k, p, n) => { const t = (keys[p] ? 1 : 0) - (keys[n] ? 1 : 0); kb[k] = t ? clamp(kb[k] + t * dt * 2.2, -1, 1) : damp(kb[k], 0, .06, dt); if (!t && Math.abs(kb[k]) < .01) kb[k] = 0; };
-  ramp('lv', 'KeyW', 'KeyS'); ramp('lh', 'KeyD', 'KeyA'); ramp('rv', 'ArrowUp', 'ArrowDown'); ramp('rh', 'ArrowRight', 'ArrowLeft'); ramp('dial', 'KeyE', 'KeyQ');
+  const ramp = (k, t, up = 2.2) => { kb[k] = t ? clamp(Math.sign(kb[k]) === -Math.sign(t) ? 0 : kb[k] + t * dt * up, -Math.abs(t), Math.abs(t)) : damp(kb[k], 0, .06, dt); if (!t && Math.abs(kb[k]) < .01) kb[k] = 0; }, ax = (p, n) => (p.some(k => keys[k]) ? 1 : 0) - (n.some(k => keys[k]) ? 1 : 0);
+  if (!kbFlies()) { for (const k in kb) kb[k] = 0; if (boost) { boost = null; } if (locked()) document.exitPointerLock(); return; }
+  if (!gameKeys()) { ramp('lv', ax(['KeyW'], ['KeyS'])); ramp('lh', ax(['KeyD'], ['KeyA'])); ramp('rv', ax(['ArrowUp'], ['ArrowDown'])); ramp('rh', ax(['ArrowRight'], ['ArrowLeft'])); ramp('dial', ax(['KeyE'], ['KeyQ'])); return; }
+  // A and D steer like a car; once the mouse is steering, they slide sideways instead.
+  const look = locked(), ad = ax(['KeyD'], ['KeyA']), down = S.state === 'fly' && S.agl < 4 ? .62 : 1;
+  ramp('rv', ax(['KeyW'], ['KeyS']), 2.8); ramp('lh', .8 * clamp((look ? 0 : ad) + ax(['ArrowRight'], ['ArrowLeft']), -1, 1), 3.2); ramp('rh', clamp((look ? ad : 0) + ax(['KeyE'], ['KeyQ']), -1, 1), 2.8); const v = ax(['Space'], ['KeyC']); ramp('lv', v < 0 ? v * down : v, 2.8); ramp('dial', ax(['ArrowUp'], ['ArrowDown']));
+  const sh = keys.ShiftLeft || keys.ShiftRight; if (sh && !boost && S.mode !== 'S' && S.state === 'fly') { boost = S.mode; setMode('S'); } else if (!sh && boost) { const b = boost; boost = null; if (S.mode === 'S') setMode(b); }
+  if (mx || my) { const k = .0006 + .0032 * SET.mouse / 100, f = 1 - Math.exp(-dt / .045), ux = mx * f, uy = my * f; mx -= ux; my -= uy; if (Math.abs(mx) < .02) mx = 0; if (Math.abs(my) < .02) my = 0; if (S.state === 'fly') S.yaw = wrap(S.yaw - ux * k); if (uy) { S.recenter = false; S.gimbal = clamp(S.gimbal - uy * k * 48, -90, 20); } }
 }
 function readGamepad() {
   for (const p of (navigator.getGamepads?.() || [])) {
@@ -142,8 +168,8 @@ function readGamepad() {
   return null;
 }
 function gatherSticks(dt) {
-  readKeyboard(dt);
-  const src = [kb]; const gp = readGamepad(); if (gp) src.push(gp); if (rc.live && !wiz.active) src.push(rc.sticks());
+  if (game.menu || game.done || modalOpen()) { for (const k in kb) kb[k] = 0; clearKeys(); mx = my = 0; if (locked()) document.exitPointerLock(); } else readKeyboard(dt);
+  const live = rc.live && !wiz.active, src = live ? [rc.sticks()] : [kb]; const gp = !live && readGamepad(); if (gp) src.push(gp);
   const out = { lh: 0, lv: 0, rh: 0, rv: 0, dial: 0 };
   for (const s of src) for (const k in out) if (Math.abs(s[k]) > Math.abs(out[k])) out[k] = s[k];
   S.sticks = out;
@@ -306,7 +332,7 @@ function render(dt, t) {
   } else if (S.view === 'chase') {
     drone.visible = true; cam.fov = 62;
     const d = 2.4, h = .8;
-    tmp.set(S.pos.x - fwdV.x * d, S.pos.y + h, S.pos.z - fwdV.z * d); tmp.y = Math.max(tmp.y, surfaceAt(tmp.x, tmp.y, tmp.z).h + .4);
+    tmp.set(S.pos.x - fwdV.x * d, S.pos.y + h + (kbFlies() && gameKeys() ? clamp(-S.gimbal * .028, -.4, 2.2) : 0), S.pos.z - fwdV.z * d); tmp.y = Math.max(tmp.y, surfaceAt(tmp.x, tmp.y, tmp.z).h + .4);
     cam.position.lerp(tmp, 1 - Math.exp(-dt * 7)); cam.lookAt(S.pos.x + fwdV.x * .6, S.pos.y + .1, S.pos.z + fwdV.z * .6);
   } else {
     // Line of sight: where you will actually stand. Zooms a little so the drone stays findable.
@@ -348,6 +374,7 @@ const sound = {
 };
 
 /* ───────────── lessons ───────────── */
+const KEYS_FOR = ['press <b>W A S D</b>, <b>Q E</b>, <b>Space</b> and <b>C</b> once each, holding each for a moment.', 'press <b>F</b> or <b>Space</b>.', 'hold <b>Space</b> to climb, <b>C</b> to come down.', 'hold <b>A</b> or <b>D</b>.', '<b>W</b> forward, <b>S</b> back.', '<b>W S</b> and <b>Q E</b>, without turning.', 'keys <b>1</b>, <b>2</b> and <b>3</b>, then fly with <b>W</b>.', 'hold the <b>down arrow</b>, then press <b>P</b>.', 'press <b>H</b>. <b>X</b> cancels it.', 'hold <b>C</b> to come down, and keep holding it until the motors stop.'];
 const lessons = {
   i: -1, hold: 0, flags: {}, seen: {}, course: 0, done: new Set(),
   list: [
@@ -389,7 +416,7 @@ const lessons = {
   progress() { const L = this.list[this.i]; if (!L) return; let p = L.prog?.() || ''; if (L.points) p = `Ring ${Math.min(this.course + 1, L.points.length)} of ${L.points.length}`; if (L.hold) p += ` · held ${this.hold.toFixed(1)} of ${L.hold}s`; $('lProg').textContent = p; },
   draw() {
     const L = this.list[this.i]; const box = $('lessonBody');
-    if (L) box.innerHTML = `<div class="lNum">Lesson ${this.i + 1} of ${this.list.length}</div><h3>${L.t}</h3><p>${L.d}</p><div id="lProg" class="lProg"></div><div class="lNav"><button id="lPrev" ${this.i ? '' : 'disabled'}>Back</button><button id="lNext">Skip</button><button id="lStop">Free flight</button></div>`;
+    if (L) box.innerHTML = `<div class="lNum">Lesson ${this.i + 1} of ${this.list.length}</div><h3>${L.t}</h3><p>${L.d}</p>${!rc.live && gameKeys() ? `<p class="kb">Keyboard: ${KEYS_FOR[this.i]}</p>` : ''}<div id="lProg" class="lProg"></div><div class="lNav"><button id="lPrev" ${this.i ? '' : 'disabled'}>Back</button><button id="lNext">Skip</button><button id="lStop">Free flight</button></div>`;
     else box.innerHTML = `<p>Ten short lessons take you from your first takeoff to landing on the H by hand.</p><button id="lStart" class="primary wide">${this.done.size ? 'Restart lessons' : 'Start lesson 1'}</button>`;
     $('lStart')?.addEventListener('click', () => this.go(0));
     $('lPrev')?.addEventListener('click', () => this.go(this.i - 1));
@@ -578,6 +605,7 @@ function hud() {
   $('battFill').style.width = S.battery + '%'; $('battFill').style.background = S.battery < 20 ? '#ff5a4d' : S.battery < 35 ? '#ffb020' : '#49d17d';
   $('fTime').textContent = fmtT(S.flightT); for (const m of 'CNS') $('m' + m).classList.toggle('on', S.mode === m);
   $('gimbalMark').style.top = ((20 - S.gimbal) / 110 * 100) + '%'; $('gimbalVal').textContent = Math.round(S.gimbal) + '°';
+  { const kbd = kbFlies(), e = $('hints'), on = kbd && SET.hints && !game.menu; e.style.display = on ? '' : 'none'; $('sticks').style.display = kbd ? 'none' : ''; const L = SET.keys + (locked() ? 1 : 0); if (on && e.dataset.l !== L) { e.dataset.l = L; const row = gameKeys() ? [['W S', 'Forward, back'], locked() ? ['A D', 'Slide'] : ['A D', 'Turn'], ...(locked() ? [['Mouse', 'Look, click for photo']] : [['Q E', 'Slide'], ['Click view', 'Mouse look']]), ['Space', 'Up'], ['C', 'Down'], ['Shift', 'Fast'], ['F', 'Take off, land'], ['V', 'View'], ['K', 'Hide keys']] : [['W S', 'Up, down'], ['A D', 'Turn'], ['Arrows', 'Fly'], ['Q E', 'Camera'], ['T L', 'Take off, land'], ['K', 'Hide keys']]; e.innerHTML = row.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join(''); } }
   const s = S.sticks; stickDraw('lDot', s.lh, s.lv); stickDraw('rDot', s.rh, s.rv);
   $('bTakeoff').textContent = ['off', 'armed'].includes(S.state) ? 'Take off' : 'Land';
   $('bTakeoff').disabled = S.state === 'crashed';
@@ -614,8 +642,9 @@ let wasLive = false; setInterval(() => { const l = rc.live; if (l && !wasLive) s
 on('mRc', () => $('rcPanel').classList.toggle('open')); on('mHelp', () => $('help').classList.add('show'));
 on('setOpen', () => $('settings').classList.add('show')); on('setClose', () => $('settings').classList.remove('show')); on('mSet', () => $('settings').classList.add('show'));
 const keepSet = () => { try { localStorage.setItem('mft-settings', JSON.stringify(SET)); } catch {} };
-for (const k of ['wind', 'motor', 'city']) { const e = $('s-' + k), o = $('o-' + k), u = () => { o.textContent = SET[k] ? SET[k] + '%' : 'Off'; }; e.value = SET[k]; u(); e.addEventListener('input', () => { SET[k] = +e.value; u(); keepSet(); sound.start(); }); }
-$('s-feel').value = SET.feel; $('s-feel').addEventListener('change', e => { SET.feel = e.target.value; keepSet(); e.target.blur(); }); for (const k of ['labels', 'blur']) { $('s-' + k).checked = SET[k]; $('s-' + k).addEventListener('change', e => { SET[k] = e.target.checked; keepSet(); e.target.blur(); }); }
+for (const k of ['wind', 'motor', 'city', 'mouse']) { const e = $('s-' + k), o = $('o-' + k), u = () => { o.textContent = SET[k] ? SET[k] + '%' : 'Off'; }; e.value = SET[k]; u(); e.addEventListener('input', () => { SET[k] = +e.value; u(); keepSet(); sound.start(); }); }
+$('s-feel').value = SET.feel; $('s-feel').addEventListener('change', e => { SET.feel = e.target.value; keepSet(); e.target.blur(); }); $('s-keys').value = SET.keys; $('s-keys').addEventListener('change', e => { SET.keys = e.target.value; keepSet(); lessons.draw(); e.target.blur(); });
+for (const k of ['labels', 'blur']) { $('s-' + k).checked = SET[k]; $('s-' + k).addEventListener('change', e => { SET[k] = e.target.checked; keepSet(); e.target.blur(); }); }
 on('rcOpen', () => $('rcPanel').classList.toggle('open'));
 // The controller panel closes with its button, Esc, a click anywhere else, or by itself once the sticks are live.
 const closeRc = () => $('rcPanel').classList.remove('open');

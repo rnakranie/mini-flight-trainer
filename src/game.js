@@ -47,7 +47,7 @@ export function makeGame(x) {
     S.home = { x: sx, z: sz, y: roof ? 999 : 60 }; S.homeYaw = yaw; reset(); S.pos.y = W.surface(sx, roof ? 999 : 60, sz); x.setTime(m.time); x.setWind(m.wind || 'calm'); parcel.visible = false; dog.visible = false;
     if (m.id === 'dog') { const [a, b] = [[60, -652], [92, -790], [180, -880], [122, -722], [30, -880]][(Math.random() * 5) | 0]; dog.position.set(a, W.ground(a, b), b); dog.rotation.y = Math.random() * 6; dog.visible = true; }
     W.taxi.lock = m.id === 'cab'; if (m.id === 'cab') { Object.assign(W.taxi, { x: 544, z: -270, ry: Math.PI }); G.cab = 0; }
-    show(null); $('objective').style.display = ''; $('lessons').style.display = 'none'; enter(); say(m.blurb, 6); setView('fpv');
+    show(null); $('objective').style.display = ''; $('lessons').style.display = 'none'; document.activeElement?.blur?.(); enter(); say(m.blurb, 6); setView('fpv');
   };
   G.free = () => { G.on = null; G.menu = false; S.home = { x: 0, z: 0 }; S.homeYaw = 0; reset(); hide(); W.taxi.lock = false; show(null); $('objective').style.display = 'none'; $('lessons').style.display = ''; };
   G.openMenu = (id = 'menu') => { G.menu = true; hide(); G.on = null; W.taxi.lock = false; $('objective').style.display = 'none'; reset(); draw(); show(id); };
@@ -109,6 +109,14 @@ export function makeGame(x) {
     const open = id => $(id).classList.contains('show'); if (!open('menu') && !open('result') && !open('crash')) { cs = 0; return; }
     const csc = st.lv < -.8 && st.rv < -.8 && Math.abs(st.lh) > .6 && Math.abs(st.rh) > .6; cs = csc ? cs + dt : 0; if (cs > .5) { cs = -2; if (open('menu')) { if (total() >= LEVELS[M[G.sel].lvl][1]) G.start(M[G.sel]); } else if (open('result')) G.nextMission(); else G.retry(); return; }
     nav -= dt; if (open('menu') && !csc && nav <= 0 && st.lv > -.5) { const mv = Math.abs(st.rh) > .6 ? Math.sign(st.rh) : Math.abs(st.rv) > .6 ? -3 * Math.sign(st.rv) : 0; if (mv) { nav = .28; const i = G.sel + mv; if (i >= 0 && i < M.length && total() >= LEVELS[M[i].lvl][1]) { pick(i); sound.blip(900, .04, 'sine'); $('mList').querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }); } } }
+  };
+  // Keyboard in menus: arrows or W A S D pick, Enter starts.
+  G.key = (c, e) => {
+    const open = id => $(id).classList.contains('show'), go = c === 'Enter' || c === 'NumpadEnter'; if (e.target.tagName === 'BUTTON' && go && !e.target.classList.contains('mission')) return false;
+    if (open('result')) { if (go) { G.nextMission(); return true; } if (c === 'Escape' || c === 'KeyM') { G.openMenu(); return true; } if (c === 'Backspace') { G.retry(); return true; } return false; }
+    if (open('crash')) { if (go || c === 'Space') { G.retry(); return true; } return false; }
+    if (!G.menu) return false; const d = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1, ArrowDown: 3, KeyS: 3, ArrowUp: -3, KeyW: -3 }[c]; if (go) { if (total() >= LEVELS[M[G.sel].lvl][1]) { sound.start(); G.start(M[G.sel]); } return true; }
+    if (d) { const i = G.sel + d; if (i >= 0 && i < M.length && total() >= LEVELS[M[i].lvl][1]) { document.activeElement?.blur?.(); pick(i); $('mList').querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }); } return true; } return false;
   };
   $('rNext').onclick = G.nextMission; $('rRetry').onclick = G.retry; $('rMenu').onclick = () => G.openMenu(); $('crashReset').onclick = G.retry; $('crashMenu').onclick = () => G.openMenu(); $('bMenu').onclick = () => G.openMenu(); $('mFree').onclick = () => { sound.start(); G.free(); };
   draw(); return G;
