@@ -599,8 +599,14 @@ on('bConnect', async () => {
   else $('rcPanel').classList.add('open');
 });
 function waitThenWizard(what) { if (!what) return; let t = 0; const iv = setInterval(() => { t += 200; if (rc.live) { clearInterval(iv); wiz.open(what); } else if (t > 15000 || rc.state === 'off') clearInterval(iv); }, 200); }
+let wasLive = false; setInterval(() => { const l = rc.live; if (l && !wasLive) setTimeout(closeRc, 900); wasLive = l; }, 200);
 on('mRc', () => $('rcPanel').classList.toggle('open')); on('mHelp', () => $('help').classList.add('show'));
-on('rcOpen', () => $('rcPanel').classList.toggle('open')); on('rcSetup', () => wiz.open());
+on('rcOpen', () => $('rcPanel').classList.toggle('open'));
+// The controller panel closes with its button, Esc, a click anywhere else, or by itself once the sticks are live.
+const closeRc = () => $('rcPanel').classList.remove('open');
+on('rcClose', closeRc);
+addEventListener('pointerdown', e => { if (!e.target.closest('#rcPanel,#rcOpen,#mRc,#wizard')) closeRc(); }, true);
+addEventListener('keydown', e => { if (e.code === 'Escape' && $('rcPanel').classList.contains('open')) { closeRc(); e.stopImmediatePropagation(); } }, true); on('rcSetup', () => wiz.open());
 on('rcForget', () => { rc.resetMap(); say('Controller settings cleared.', 2); });
 on('wizNext', () => wiz.capture()); on('wizSkip', () => wiz.skip()); on('wizClose', () => { rc.save(); wiz.close(); });
 on('helpOpen', () => $('help').classList.add('show')); on('helpClose', () => $('help').classList.remove('show'));
@@ -616,7 +622,7 @@ if (!rc.supported) { rc.message = 'This browser cannot reach USB ports. Open thi
 
 function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); }
 addEventListener('resize', resize); resize();
-const game = makeGame({ S, world, scene, cam, say, sound, reset, setView, setTime, setWind, drone });
+const game = makeGame({ S, world, scene, cam, say, sound, reset, setView, closeRc, setTime, setWind, drone });
 viewLabel(); lessons.draw(); explore.draw(); $('exploreBody').style.display = 'none';
 
 let last = performance.now(), hudT = 0, simT = 0; const perf = { t: 0, n: 0, last: performance.now() };

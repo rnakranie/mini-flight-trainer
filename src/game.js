@@ -52,7 +52,7 @@ export function makeGame(x) {
   G.free = () => { G.on = null; G.menu = false; S.home = { x: 0, z: 0 }; S.homeYaw = 0; reset(); hide(); W.taxi.lock = false; show(null); $('objective').style.display = 'none'; $('lessons').style.display = ''; };
   G.openMenu = (id = 'menu') => { G.menu = true; hide(); G.on = null; W.taxi.lock = false; $('objective').style.display = 'none'; reset(); draw(); show(id); };
   function hide() { ring.visible = nextR.visible = pad.visible = false; dog.visible = false; parcel.visible = false; G.target = null; $('way').style.display = 'none'; }
-  function show(id) { for (const k of ['menu', 'result', 'crash']) $(k).classList.toggle('show', k === id); document.body.classList.toggle('inmenu', id === 'menu'); }
+  function show(id) { x.closeRc(); for (const k of ['menu', 'result', 'crash']) $(k).classList.toggle('show', k === id); document.body.classList.toggle('inmenu', id === 'menu'); }
   function enter() {
     const s = cur(); G.k = 0; G.hold = 0; ring.visible = nextR.visible = pad.visible = false; if (!s) return finish();
     if (s.t === 'rings') place(s);

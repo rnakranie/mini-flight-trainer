@@ -27,7 +27,8 @@ city, is still here as `classic.html`.
 | | |
 |---|---|
 | ![Menu](docs/menu.jpg) | ![Billionaires' Row by day](docs/day.jpg) |
-| ![Bow Bridge](docs/bow.jpg) | ![Midtown at night](docs/night.jpg) |
+| ![The Mall](docs/mall.jpg) | ![Bow Bridge](docs/bow.jpg) |
+| ![Midtown](docs/mission.jpg) | ![Midtown at night](docs/night.jpg) |
 
 ## Connect your controller
 
