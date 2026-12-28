@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RCLink, buildDuml, crc8, crc16 } from './rc.js';
 import { buildWorld, hitAt, surfaceAt, highestOnLine, colliders, terrain, BOUNDS, stZ, SHAPES } from './nyc.js';
 import { makeGame } from './game.js';
+import { mountGuide } from './guide.js';
 import { makePost } from './post.js';
 import { makeLabels, whereAt } from './labels.js';
 
@@ -638,8 +639,9 @@ on('bConnect', async () => {
   else $('rcPanel').classList.add('open');
 });
 function waitThenWizard(what) { if (!what) return; let t = 0; const iv = setInterval(() => { t += 200; if (rc.live) { clearInterval(iv); wiz.open(what); } else if (t > 15000 || rc.state === 'off') clearInterval(iv); }, 200); }
-let wasLive = false; setInterval(() => { const l = rc.live; if (l && !wasLive) setTimeout(closeRc, 900); wasLive = l; }, 200);
+let wasLive = false; setInterval(() => { const l = rc.live; if (l && !wasLive) { setTimeout(closeRc, 900); gHome('r'); gFull('r'); } wasLive = l; }, 200);
 on('mRc', () => $('rcPanel').classList.toggle('open')); on('mHelp', () => $('help').classList.add('show'));
+const gHome = mountGuide($('guideHome'), false), gFull = mountGuide($('guideFull'), true); on('gMore', () => { gFull($('guideHome').querySelector('.on').dataset.t); $('help').classList.add('show'); });
 on('setOpen', () => $('settings').classList.add('show')); on('setClose', () => $('settings').classList.remove('show')); on('mSet', () => $('settings').classList.add('show'));
 const keepSet = () => { try { localStorage.setItem('mft-settings', JSON.stringify(SET)); } catch {} };
 for (const k of ['wind', 'motor', 'city', 'mouse']) { const e = $('s-' + k), o = $('o-' + k), u = () => { o.textContent = SET[k] ? SET[k] + '%' : 'Off'; }; e.value = SET[k]; u(); e.addEventListener('input', () => { SET[k] = +e.value; u(); keepSet(); sound.start(); }); }
@@ -654,7 +656,7 @@ addEventListener('keydown', e => { if (e.code === 'Escape' && $('rcPanel').class
 on('rcForget', () => { rc.resetMap(); say('Controller settings cleared.', 2); });
 on('wizNext', () => wiz.capture()); on('wizSkip', () => wiz.skip()); on('wizClose', () => { rc.save(); wiz.close(); });
 on('helpOpen', () => $('help').classList.add('show')); on('helpClose', () => $('help').classList.remove('show'));
-on('soundBtn', () => { sound.on = !sound.on; $('soundBtn').textContent = sound.on ? 'Sound on' : 'Sound off'; });
+$('s-sound').addEventListener('change', e => { sound.on = e.target.checked; sound.start(); e.target.blur(); });
 $('windSel').addEventListener('change', e => { S.wind = e.target.value; world.windAmt = WIND[S.wind].w / 3; e.target.blur(); });
 function setTime(k) { world.setTime(k); $('timeSel').value = k; renderer.toneMappingExposure = k === 'night' ? 1.25 : k === 'sunset' ? 1.05 : .95; }
 function setWind(k) { S.wind = k; $('windSel').value = k; world.windAmt = WIND[k].w / 3; }

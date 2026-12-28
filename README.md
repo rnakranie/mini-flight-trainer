@@ -22,6 +22,7 @@ city, is still here as `classic.html`.
 - **Land on any flat roof**, from a brownstone to Central Park Tower at 472 m.
 - **Day, golden hour and night**, summer and autumn, and three wind settings.
 - **Street, store and landmark names** over the view, like a satellite map (press `N` to hide them).
+- **How to fly guide** on the home screen, with pictures for both the keyboard and the remote.
 - **Settings** for wind, motor and city noise, stick response and motion blur.
 - **Cine, Normal and Sport modes**, camera gimbal, Return Home, and obstacle sensing that is off in Sport.
 - **Photos and videos are saved** to your computer, without the on-screen buttons.
@@ -40,7 +41,7 @@ city, is still here as `classic.html`.
    (some cables only charge).
 3. Open the simulator in Chrome or Edge and click the controller button at the top, then
    **Connect controller**.
-4. Pick the port named **DJI** or **"For Protocol"**. If you see more than one and no stick data
+4. Pick the port named **DJI**, **"For Protocol"** or **"C5 - V1 ACM Ctrl"**. If you see more than one and no stick data
    arrives, disconnect and try the other.
 5. The first time, a short setup asks you to move each stick, the camera dial and the mode switch,
    and press the buttons. Your answers are saved in your browser.
